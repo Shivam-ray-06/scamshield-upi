@@ -117,6 +117,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/health", get(routes::health::health))
         .route("/demo/scenarios", get(routes::demo::scenarios))
         .route("/check-payment", post(routes::payments::check_payment))
+        .route("/voice/intervene", post(routes::voice::intervene))
+        .route("/voice/coercion-check", post(routes::voice::intervene))
         .route(
             "/payments/{txn_id}/action",
             post(routes::payments::record_action),
@@ -137,6 +139,21 @@ pub fn build_router(state: AppState) -> Router {
             get(routes::checks::localize_warning),
         )
         .route("/consent", post(routes::checks::set_consent))
+        .route("/customer/overview", get(routes::dashboards::customer_overview))
+        .route(
+            "/customer/autopay/{mandate_id}/toggle",
+            post(routes::dashboards::toggle_autopay),
+        )
+        .route(
+            "/customer/support/tickets",
+            post(routes::dashboards::create_support_ticket),
+        )
+        .route("/admin/overview", get(routes::dashboards::admin_overview))
+        .route("/admin/payees/flag", post(routes::dashboards::flag_payee))
+        .route(
+            "/admin/tickets/{ticket_id}/status",
+            post(routes::dashboards::update_ticket_status),
+        )
         .fallback(api_not_found)
         .method_not_allowed_fallback(api_method_not_allowed);
 

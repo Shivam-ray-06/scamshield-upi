@@ -16,8 +16,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ComplaintTracker } from './components/ComplaintTracker';
+import { CustomerDashboard } from './components/CustomerDashboard';
+import { AdminDashboard } from './components/AdminDashboard';
 import { MetricsDashboard } from './components/MetricsDashboard';
 import { ScamShieldModal } from './components/ScamShieldModal';
+import './dashboards.css';
 import {
   checkPayment,
   DEMO_SCENARIOS,
@@ -44,7 +47,7 @@ import type {
   VoiceLang,
 } from './types/scamshield';
 
-type ActiveTab = 'pay' | 'complaints' | 'metrics';
+type ActiveTab = 'pay' | 'customer' | 'admin' | 'complaints' | 'metrics';
 
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -526,6 +529,22 @@ export function App() {
             <button
               type="button"
               className="nav-groove__btn"
+              aria-selected={activeTab === 'customer'}
+              onClick={() => setActiveTab('customer')}
+            >
+              Customer
+            </button>
+            <button
+              type="button"
+              className="nav-groove__btn"
+              aria-selected={activeTab === 'admin'}
+              onClick={() => setActiveTab('admin')}
+            >
+              Admin Ops
+            </button>
+            <button
+              type="button"
+              className="nav-groove__btn"
               aria-selected={activeTab === 'complaints'}
               onClick={() => {
                 setActiveTab('complaints');
@@ -995,6 +1014,23 @@ export function App() {
           </div>
         )}
 
+        {activeTab === 'customer' && (
+          <CustomerDashboard
+            dpdpAllowed={consentDecision === 'allowed'}
+            onToggleDpdp={(allowed) => handleConsent(allowed ? 'allowed' : 'declined')}
+            onOpenComplaintForTxn={(txnId) =>
+              handleReportFraud({
+                transaction_id: txnId,
+                payee_upi: '',
+                amount: 0,
+                category: 'OTHER',
+              })
+            }
+          />
+        )}
+
+        {activeTab === 'admin' && <AdminDashboard />}
+
         {activeTab === 'complaints' && (
           <ComplaintTracker
             key={complaintPrefill?.transaction_id || 'default'}
@@ -1032,6 +1068,24 @@ export function App() {
         >
           <ShieldCheck size={20} />
           <span>{t.navPay}</span>
+        </button>
+        <button
+          type="button"
+          className="mobile-bottom-nav__btn"
+          aria-selected={activeTab === 'customer'}
+          onClick={() => setActiveTab('customer')}
+        >
+          <Shield size={20} />
+          <span>Customer</span>
+        </button>
+        <button
+          type="button"
+          className="mobile-bottom-nav__btn"
+          aria-selected={activeTab === 'admin'}
+          onClick={() => setActiveTab('admin')}
+        >
+          <Activity size={20} />
+          <span>Admin</span>
         </button>
         <button
           type="button"
