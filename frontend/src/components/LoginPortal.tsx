@@ -3,8 +3,6 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
-  Eye,
-  EyeOff,
   KeyRound,
   Lock,
   Phone,
@@ -13,7 +11,6 @@ import {
   UserCheck,
 } from 'lucide-react';
 import {
-  adminLogin,
   sendCustomerOtp,
   verifyCustomerOtp,
   type AuthSession,
@@ -24,10 +21,7 @@ interface LoginPortalProps {
   onOpenSimulator?: () => void;
 }
 
-type LoginMode = 'customer' | 'admin';
-
 export function LoginPortal({ onAuthenticated, onOpenSimulator }: LoginPortalProps) {
-  const [mode, setMode] = useState<LoginMode>('customer');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -37,11 +31,6 @@ export function LoginPortal({ onAuthenticated, onOpenSimulator }: LoginPortalPro
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
   const [smsPopup, setSmsPopup] = useState<{ maskedMobile: string; code: string } | null>(null);
-
-  // Admin ID + Password flow
-  const [agentId, setAgentId] = useState('AMEX-OPS-01');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
   // Cinematic Verification Pop-up
   const [verifiedModal, setVerifiedModal] = useState<{
@@ -94,86 +83,33 @@ export function LoginPortal({ onAuthenticated, onOpenSimulator }: LoginPortalPro
     }
   }
 
-  async function handleAdminLogin(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const res = await adminLogin({ agent_id: agentId, password });
-      setVerifiedModal({
-        title: res.agent_name,
-        subtitle: `${res.agent_id} · ${res.department}`,
-        badge: 'COMPANY FRAUD OPS CONSOLE',
-      });
-      window.setTimeout(() => {
-        onAuthenticated({
-          role: 'ADMIN',
-          agent_id: res.agent_id,
-          agent_name: res.agent_name,
-          department: res.department,
-          session_token: res.session_token,
-        });
-      }, 950);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Admin authentication failed');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <section className="lp-stage" aria-label="Secure Banking & Fraud Operations Login">
+    <section className="lp-stage" aria-label="Customer Banking Secure Login">
       <div className="lp-shell">
         <div className="lp-hero">
-          <span className="lp-eyebrow">RBI &amp; NPCI Security Gateway</span>
-          <h1 className="lp-title">Choose Your Secure Portal</h1>
+          <span className="lp-eyebrow">RBI &amp; NPCI Customer Security Gateway</span>
+          <h1 className="lp-title">Sign In to Your Customer Banking Hub</h1>
           <p className="lp-subtitle">
-            Sign in as a <strong>Customer</strong> with your registered Mobile, Bank Account &amp; OTP, or as an <strong>Admin / Company Agent</strong> to monitor live transactions and fraud anomalies.
+            Verify your identity with your registered <strong>Mobile Number</strong>,{' '}
+            <strong>Bank Account Number</strong>, and a <strong>2FA SMS OTP</strong> to check balances, review genuine and flagged payments, manage UPI AutoPay, and reach human support.
           </p>
 
-          <div className="lp-role-cards" role="tablist" aria-label="Login Portal Options">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'customer'}
-              className={`lp-role-card ${mode === 'customer' ? 'is-active' : ''}`}
-              onClick={() => {
-                setMode('customer');
-                setError(null);
-              }}
-            >
+          <div className="lp-role-cards">
+            <div className="lp-role-card is-active" style={{ gridColumn: '1 / -1', cursor: 'default' }}>
               <div className="lp-role-card__icon">
                 <Smartphone size={20} />
               </div>
               <div>
-                <strong>Customer Login</strong>
-                <span>Mobile · Account No. · OTP</span>
+                <strong>Verified Customer 2FA Access</strong>
+                <span>Mobile Number · Bank Account Number · 6-Digit SMS OTP</span>
               </div>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'admin'}
-              className={`lp-role-card ${mode === 'admin' ? 'is-active' : ''}`}
-              onClick={() => {
-                setMode('admin');
-                setError(null);
-              }}
-            >
-              <div className="lp-role-card__icon">
-                <ShieldCheck size={20} />
-              </div>
-              <div>
-                <strong>Admin &amp; Company Agent</strong>
-                <span>Employee ID · Password</span>
-              </div>
-            </button>
+            </div>
           </div>
 
           <div className="lp-trust-strip">
             <div><Lock size={14} /> 256-bit TLS &amp; DPDP 2023 Compliant</div>
-            <div><UserCheck size={14} /> Zero AI Agents in Support Desk</div>
+            <div><UserCheck size={14} /> Direct Human Support (No AI Agents)</div>
+            <div><ShieldCheck size={14} /> RBI Zero-Liability Protection</div>
           </div>
 
           {onOpenSimulator && (
@@ -194,150 +130,86 @@ export function LoginPortal({ onAuthenticated, onOpenSimulator }: LoginPortalPro
             </div>
           )}
 
-          {mode === 'customer' ? (
-            <form
-              onSubmit={otpSent ? handleVerifyCustomer : handleSendOtp}
-              className="md-form lp-form-anim"
-              key="customer-form"
-            >
-              <div className="lp-card__head">
-                <span className="md-pill md-pill--info">Customer 2FA Login</span>
-                <h2>Verify Mobile &amp; Bank Account</h2>
+          <form
+            onSubmit={otpSent ? handleVerifyCustomer : handleSendOtp}
+            className="md-form lp-form-anim"
+          >
+            <div className="lp-card__head">
+              <span className="md-pill md-pill--info">Customer 2FA Login</span>
+              <h2>Verify Mobile &amp; Bank Account</h2>
+            </div>
+
+            <label className="md-field">
+              <span>Registered Mobile Number (+91)</span>
+              <div className="lp-input-wrap">
+                <Phone size={15} />
+                <input
+                  type="tel"
+                  required
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                  placeholder="10-digit mobile number"
+                  disabled={otpSent}
+                />
               </div>
+            </label>
 
-              <label className="md-field">
-                <span>Registered Mobile Number (+91)</span>
-                <div className="lp-input-wrap">
-                  <Phone size={15} />
-                  <input
-                    type="tel"
-                    required
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
-                    placeholder="10-digit mobile number"
-                    disabled={otpSent}
-                  />
-                </div>
-              </label>
+            <label className="md-field">
+              <span>Bank Account Number</span>
+              <div className="lp-input-wrap">
+                <Building2 size={15} />
+                <input
+                  type="text"
+                  required
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value)}
+                  placeholder="Enter linked account number"
+                  disabled={otpSent}
+                />
+              </div>
+            </label>
 
-              <label className="md-field">
-                <span>Bank Account Number</span>
+            {otpSent && (
+              <label className="md-field lp-otp-reveal">
+                <span>Enter 6-Digit SMS OTP</span>
                 <div className="lp-input-wrap">
-                  <Building2 size={15} />
+                  <KeyRound size={15} />
                   <input
                     type="text"
                     required
-                    value={accountNumber}
-                    onChange={(e) => setAccountNumber(e.target.value)}
-                    placeholder="Enter linked account number"
-                    disabled={otpSent}
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    placeholder="6-digit OTP"
+                    autoFocus
                   />
                 </div>
               </label>
+            )}
 
+            <div className="lp-actions">
+              <button type="submit" className="btn btn--primary lp-submit" disabled={busy}>
+                {busy
+                  ? 'Verifying…'
+                  : otpSent
+                    ? 'Verify OTP & Open Customer Dashboard'
+                    : 'Send 2FA OTP'}
+              </button>
               {otpSent && (
-                <label className="md-field lp-otp-reveal">
-                  <span>Enter 6-Digit SMS OTP</span>
-                  <div className="lp-input-wrap">
-                    <KeyRound size={15} />
-                    <input
-                      type="text"
-                      required
-                      maxLength={6}
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      placeholder="6-digit OTP"
-                      autoFocus
-                    />
-                  </div>
-                </label>
-              )}
-
-              <div className="lp-actions">
-                <button type="submit" className="btn btn--primary lp-submit" disabled={busy}>
-                  {busy
-                    ? 'Verifying…'
-                    : otpSent
-                      ? 'Verify OTP & Open Customer Dashboard'
-                      : 'Send 2FA OTP'}
-                </button>
-                {otpSent && (
-                  <button
-                    type="button"
-                    className="btn btn--card"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setOtp('');
-                      setSmsPopup(null);
-                    }}
-                  >
-                    Change Number
-                  </button>
-                )}
-              </div>
-            </form>
-          ) : (
-            <form onSubmit={handleAdminLogin} className="md-form lp-form-anim" key="admin-form">
-              <div className="lp-card__head">
-                <span className="md-pill md-pill--warn">Restricted Company Access</span>
-                <h2>Admin &amp; Fraud Ops Sign-In</h2>
-              </div>
-
-              <label className="md-field">
-                <span>Employee / Agent ID</span>
-                <div className="lp-input-wrap">
-                  <UserCheck size={15} />
-                  <input
-                    type="text"
-                    required
-                    value={agentId}
-                    onChange={(e) => setAgentId(e.target.value)}
-                    placeholder="e.g. AMEX-OPS-01"
-                  />
-                </div>
-              </label>
-
-              <label className="md-field">
-                <span>Password</span>
-                <div className="lp-input-wrap">
-                  <Lock size={15} />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter operator password"
-                  />
-                  <button
-                    type="button"
-                    className="lp-eye-btn"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
-              </label>
-
-              <div className="lp-demo-hint">
-                <span>Demo Credentials: <code>AMEX-OPS-01</code> / <code>Amex@2026</code></span>
                 <button
                   type="button"
-                  className="md-link-btn"
+                  className="btn btn--card"
                   onClick={() => {
-                    setAgentId('AMEX-OPS-01');
-                    setPassword('Amex@2026');
+                    setOtpSent(false);
+                    setOtp('');
+                    setSmsPopup(null);
                   }}
                 >
-                  Auto-fill
+                  Change Number
                 </button>
-              </div>
-
-              <button type="submit" className="btn btn--primary lp-submit" disabled={busy}>
-                {busy ? 'Authenticating…' : 'Sign In to Fraud Ops Dashboard'}
-              </button>
-            </form>
-          )}
+              )}
+            </div>
+          </form>
         </div>
       </div>
 
