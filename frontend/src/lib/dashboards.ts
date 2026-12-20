@@ -27,6 +27,15 @@ export interface AutoPayMandate {
   last_updated: string;
 }
 
+export interface TicketMessage {
+  id: number;
+  ticket_id: string;
+  sender_role: 'CUSTOMER' | 'COMPANY_AGENT' | string;
+  sender_name: string;
+  body: string;
+  created_at: string;
+}
+
 export interface SupportTicket {
   ticket_id: string;
   user_id: string;
@@ -39,6 +48,7 @@ export interface SupportTicket {
   assigned_agent: string | null;
   sla_deadline: string;
   created_at: string;
+  messages: TicketMessage[];
 }
 
 export interface DashboardTxn {
@@ -64,16 +74,27 @@ export interface DashboardTxn {
   created_at: string;
 }
 
-export interface FlaggedMessage {
-  txn_id: string;
-  source_vpa: string;
-  payee_name: string | null;
-  amount: number;
-  scam_type: string;
+export interface SpamMessage {
+  msg_id: string;
+  sender: string;
+  channel: string;
+  content: string;
+  detected_category: string;
   risk_score: number;
-  decision: string;
-  snippet: string;
+  action_status: string;
   created_at: string;
+}
+
+export interface RbiControls {
+  dpdp_consent: boolean;
+  daily_upi_cap: number;
+  per_txn_cap: number;
+  block_collect_requests: boolean;
+  international_upi_enabled: boolean;
+  cooling_off_new_payee_hours: number;
+  zero_liability_window_days: number;
+  cyber_helpline: string;
+  ombudsman_escalation_days: number;
 }
 
 export interface CustomerOverview {
@@ -89,19 +110,13 @@ export interface CustomerOverview {
     flagged_count: number;
     blocked_count: number;
     total_amount: number;
+    genuine_amount: number;
     protected_amount: number;
   };
   transactions: DashboardTxn[];
-  flagged_messages: FlaggedMessage[];
+  spam_messages: SpamMessage[];
   support_tickets: SupportTicket[];
-  rbi_controls: {
-    dpdp_consent: boolean;
-    cooling_off_new_payee_hours: number;
-    zero_liability_window_days: number;
-    cyber_helpline: string;
-    ombudsman_escalation_days: number;
-    daily_upi_cap: number;
-  };
+  rbi_controls: RbiControls;
 }
 
 export interface MuleWatchItem {
@@ -111,6 +126,24 @@ export interface MuleWatchItem {
   mule_reason: string | null;
   flagged_at: string | null;
   report_count: number;
+}
+
+export interface AdminPolicy {
+  warn_threshold: number;
+  block_threshold: number;
+  high_value_threshold: number;
+  auto_block_active_call_new_payee: boolean;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface AuditLogItem {
+  id: number;
+  actor: string;
+  action: string;
+  target_id: string;
+  details: string;
+  created_at: string;
 }
 
 export interface AdminOverview {
@@ -124,6 +157,8 @@ export interface AdminOverview {
   mule_watch: MuleWatchItem[];
   algorithm_breakdown: Array<{ signal: string; count: number }>;
   support_queue: SupportTicket[];
+  policy: AdminPolicy;
+  audit_logs: AuditLogItem[];
   complaint_count: number;
 }
 
@@ -131,75 +166,195 @@ function url(path: string) {
   return `${API_BASE}${path}`;
 }
 
-export async function fetchCustomerOverview(userId?: string): Promise<CustomerOverview> {
-  const qs = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
-  const res = await fetch(url(`/api/v1/customer/overview${qs}`));
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+async function reqJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url(path), init);
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      if (body?.error?.message) msg = body.error.message;
+    } catch {
+      // ignore parse errors
+    }
+    throw new Error(msg);
+  }
   return res.json();
 }
 
-export async function toggleAutoPayMandate(
-  mandateId: string,
-  enabled: boolean
-): Promise<AutoPayMandate> {
-  const res = await fetch(url(`/api/v1/customer/autopay/${encodeURIComponent(mandateId)}/toggle`), {
+export function fetchCustomerOverview(userId?: string): Promise<CustomerOverview> {
+  const qs = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+  return reqJson(`/api/v1/customer/overview${qs}`);
+}
+
+export function linkBankAccount(payload: {
+  bank_name: string;
+  last4: string;
+  upi_id: string;
+  ifsc: string;
+}): Promise<LinkedAccount> {
+  return reqJson('/api/v1/customer/accounts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function performAccountAction(
+  accountId: string,
+  action: 'SET_PRIMARY' | 'FREEZE' | 'UNFREEZE' | 'CHECK_BALANCE'
+): Promise<LinkedAccount> {
+  return reqJson(`/api/v1/customer/accounts/${encodeURIComponent(accountId)}/action`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action }),
+  });
+}
+
+export function createAutoPayMandate(payload: {
+  merchant_name: string;
+  merchant_vpa: string;
+  category: string;
+  max_amount: number;
+  frequency: string;
+}): Promise<AutoPayMandate> {
+  return reqJson('/api/v1/customer/autopay', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function toggleAutoPayMandate(mandateId: string, enabled: boolean): Promise<AutoPayMandate> {
+  return reqJson(`/api/v1/customer/autopay/${encodeURIComponent(mandateId)}/toggle`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ enabled }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
 }
 
-export async function createSupportTicket(payload: {
+export function deleteAutoPayMandate(mandateId: string): Promise<{ ok: boolean }> {
+  return reqJson(`/api/v1/customer/autopay/${encodeURIComponent(mandateId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function reportSpamMessage(payload: {
+  sender: string;
+  channel: string;
+  content: string;
+}): Promise<SpamMessage> {
+  return reqJson('/api/v1/customer/spam/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateSpamMessageAction(
+  msgId: string,
+  action_status: 'BLOCKED_SENDER' | 'CONFIRMED_SPAM' | 'MARKED_SAFE'
+): Promise<SpamMessage> {
+  return reqJson(`/api/v1/customer/spam/${encodeURIComponent(msgId)}/action`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action_status }),
+  });
+}
+
+export function updateRbiUserSettings(payload: {
+  daily_upi_cap: number;
+  per_txn_cap: number;
+  block_collect_requests: boolean;
+  international_upi_enabled: boolean;
+}): Promise<RbiControls> {
+  return reqJson('/api/v1/customer/rbi-settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createSupportTicket(payload: {
   txn_id?: string;
   category: string;
   subject: string;
   message: string;
   channel: string;
 }): Promise<SupportTicket> {
-  const res = await fetch(url('/api/v1/customer/support/tickets'), {
+  return reqJson('/api/v1/customer/support/tickets', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
 }
 
-export async function fetchAdminOverview(): Promise<AdminOverview> {
-  const res = await fetch(url('/api/v1/admin/overview'));
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+export function postTicketChatMessage(
+  ticketId: string,
+  payload: {
+    sender_role: 'CUSTOMER' | 'COMPANY_AGENT';
+    sender_name?: string;
+    body: string;
+  }
+): Promise<TicketMessage> {
+  return reqJson(`/api/v1/support/tickets/${encodeURIComponent(ticketId)}/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 }
 
-export async function flagPayeeVpa(payload: {
+export function fetchAdminOverview(): Promise<AdminOverview> {
+  return reqJson('/api/v1/admin/overview');
+}
+
+export function flagPayeeVpa(payload: {
   vpa: string;
   name?: string;
   mule_flag: boolean;
   mule_reason?: string;
 }): Promise<MuleWatchItem> {
-  const res = await fetch(url('/api/v1/admin/payees/flag'), {
+  return reqJson('/api/v1/admin/payees/flag', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
 }
 
-export async function updateSupportTicketStatus(
+export function overrideLiveTransaction(
+  txnId: string,
+  action: 'HOLD_SETTLEMENT' | 'CONFIRM_FRAUD_BLOCK_VPA' | 'APPROVE_GENUINE',
+  reason?: string
+): Promise<{ ok: boolean }> {
+  return reqJson(`/api/v1/admin/transactions/${encodeURIComponent(txnId)}/override`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, reason, agent_name: 'Fraud Ops Specialist' }),
+  });
+}
+
+export function updateAdminPolicy(payload: {
+  warn_threshold: number;
+  block_threshold: number;
+  high_value_threshold: number;
+  auto_block_active_call_new_payee: boolean;
+}): Promise<AdminPolicy> {
+  return reqJson('/api/v1/admin/policies', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...payload, updated_by: 'Fraud Ops Admin' }),
+  });
+}
+
+export function updateSupportTicketStatus(
   ticketId: string,
   status: string,
   assignedAgent?: string
 ): Promise<SupportTicket> {
-  const res = await fetch(url(`/api/v1/admin/tickets/${encodeURIComponent(ticketId)}/status`), {
+  return reqJson(`/api/v1/admin/tickets/${encodeURIComponent(ticketId)}/status`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status, assigned_agent: assignedAgent }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
 }
 
 export function formatInr(amount: number): string {

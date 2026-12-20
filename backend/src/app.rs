@@ -5,7 +5,7 @@ use axum::{
     extract::{Path as AxumPath, State},
     http::{header, header::HeaderValue, Method, StatusCode},
     response::IntoResponse,
-    routing::{get, post},
+    routing::{delete, get, post},
     Router,
 };
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
@@ -140,16 +140,44 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/consent", post(routes::checks::set_consent))
         .route("/customer/overview", get(routes::dashboards::customer_overview))
+        .route("/customer/accounts", post(routes::dashboards::link_account))
+        .route(
+            "/customer/accounts/{account_id}/action",
+            post(routes::dashboards::account_action),
+        )
+        .route("/customer/autopay", post(routes::dashboards::create_autopay))
         .route(
             "/customer/autopay/{mandate_id}/toggle",
             post(routes::dashboards::toggle_autopay),
         )
         .route(
+            "/customer/autopay/{mandate_id}",
+            delete(routes::dashboards::delete_autopay),
+        )
+        .route("/customer/spam/report", post(routes::dashboards::report_spam))
+        .route(
+            "/customer/spam/{msg_id}/action",
+            post(routes::dashboards::update_spam_action),
+        )
+        .route(
+            "/customer/rbi-settings",
+            post(routes::dashboards::update_rbi_settings),
+        )
+        .route(
             "/customer/support/tickets",
             post(routes::dashboards::create_support_ticket),
         )
+        .route(
+            "/support/tickets/{ticket_id}/messages",
+            post(routes::dashboards::post_ticket_message),
+        )
         .route("/admin/overview", get(routes::dashboards::admin_overview))
         .route("/admin/payees/flag", post(routes::dashboards::flag_payee))
+        .route("/admin/policies", post(routes::dashboards::update_admin_policy))
+        .route(
+            "/admin/transactions/{txn_id}/override",
+            post(routes::dashboards::override_transaction),
+        )
         .route(
             "/admin/tickets/{ticket_id}/status",
             post(routes::dashboards::update_ticket_status),

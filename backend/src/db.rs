@@ -143,6 +143,56 @@ CREATE TABLE IF NOT EXISTS support_tickets (
     sla_deadline   TEXT NOT NULL,
     created_at     TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ticket_messages (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id    TEXT NOT NULL,
+    sender_role  TEXT NOT NULL,
+    sender_name  TEXT NOT NULL,
+    body         TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS spam_messages (
+    msg_id            TEXT PRIMARY KEY,
+    user_id           TEXT NOT NULL,
+    sender            TEXT NOT NULL,
+    channel           TEXT NOT NULL,
+    content           TEXT NOT NULL,
+    detected_category TEXT NOT NULL,
+    risk_score        INTEGER NOT NULL,
+    action_status     TEXT NOT NULL DEFAULT 'FLAGGED',
+    created_at        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS rbi_user_settings (
+    user_id                   TEXT PRIMARY KEY,
+    daily_upi_cap             REAL NOT NULL DEFAULT 100000.0,
+    per_txn_cap               REAL NOT NULL DEFAULT 50000.0,
+    block_collect_requests    INTEGER NOT NULL DEFAULT 0,
+    international_upi_enabled INTEGER NOT NULL DEFAULT 0,
+    new_payee_cooloff_hours   INTEGER NOT NULL DEFAULT 24,
+    updated_at                TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_policies (
+    policy_id                          TEXT PRIMARY KEY,
+    warn_threshold                     INTEGER NOT NULL DEFAULT 40,
+    block_threshold                    INTEGER NOT NULL DEFAULT 75,
+    high_value_threshold               REAL NOT NULL DEFAULT 25000.0,
+    auto_block_active_call_new_payee   INTEGER NOT NULL DEFAULT 1,
+    updated_by                         TEXT NOT NULL,
+    updated_at                         TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor      TEXT NOT NULL,
+    action     TEXT NOT NULL,
+    target_id  TEXT NOT NULL,
+    details    TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 "#;
 
 pub fn connect(db_path: &Path) -> SqlResult<Connection> {
