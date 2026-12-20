@@ -364,3 +364,75 @@ export function formatInr(amount: number): string {
     maximumFractionDigits: 2,
   }).format(amount);
 }
+
+export type AuthSession =
+  | {
+      role: 'ADMIN';
+      agent_id: string;
+      agent_name: string;
+      department: string;
+      session_token: string;
+    }
+  | {
+      role: 'CUSTOMER';
+      user_id: string;
+      customer_name: string;
+      masked_mobile: string;
+      masked_account: string;
+      session_token: string;
+    };
+
+export function adminLogin(payload: {
+  agent_id: string;
+  password: string;
+}): Promise<{
+  ok: boolean;
+  role: 'ADMIN';
+  agent_id: string;
+  agent_name: string;
+  department: string;
+  session_token: string;
+}> {
+  return reqJson('/api/v1/auth/admin-login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function sendCustomerOtp(payload: {
+  mobile: string;
+  account_number: string;
+}): Promise<{
+  ok: boolean;
+  masked_mobile: string;
+  masked_account: string;
+  demo_otp: string;
+  expires_in_seconds: number;
+}> {
+  return reqJson('/api/v1/auth/customer-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function verifyCustomerOtp(payload: {
+  mobile: string;
+  account_number: string;
+  otp: string;
+}): Promise<{
+  ok: boolean;
+  role: 'CUSTOMER';
+  user_id: string;
+  customer_name: string;
+  masked_mobile: string;
+  masked_account: string;
+  session_token: string;
+}> {
+  return reqJson('/api/v1/auth/customer-verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}

@@ -298,6 +298,55 @@ pub struct UpdatePolicyRequest {
     pub updated_by: Option<String>,
 }
 
+#[derive(Deserialize)]
+pub struct AdminLoginRequest {
+    pub agent_id: String,
+    pub password: String,
+}
+
+#[derive(Serialize)]
+pub struct AdminLoginResponse {
+    pub ok: bool,
+    pub role: String,
+    pub agent_id: String,
+    pub agent_name: String,
+    pub department: String,
+    pub session_token: String,
+}
+
+#[derive(Deserialize)]
+pub struct CustomerOtpRequest {
+    pub mobile: String,
+    pub account_number: String,
+}
+
+#[derive(Serialize)]
+pub struct CustomerOtpResponse {
+    pub ok: bool,
+    pub masked_mobile: String,
+    pub masked_account: String,
+    pub demo_otp: String,
+    pub expires_in_seconds: i64,
+}
+
+#[derive(Deserialize)]
+pub struct CustomerVerifyRequest {
+    pub mobile: String,
+    pub account_number: String,
+    pub otp: String,
+}
+
+#[derive(Serialize)]
+pub struct CustomerVerifyResponse {
+    pub ok: bool,
+    pub role: String,
+    pub user_id: String,
+    pub customer_name: String,
+    pub masked_mobile: String,
+    pub masked_account: String,
+    pub session_token: String,
+}
+
 fn log_audit(conn: &Connection, actor: &str, action: &str, target_id: &str, details: &str) {
     let _ = conn.execute(
         "INSERT INTO audit_logs (actor, action, target_id, details, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -1580,4 +1629,125 @@ pub async fn update_ticket_status(
         .map_err(|e| ApiError::internal(format!("Fetch ticket error: {e}")))?;
     item.messages = fetch_ticket_messages(&conn, &item.ticket_id);
     Ok(Json(item))
+}
+
+pub async fn admin_login(
+    State(state): State<AppState>,
+    Json(req): Json<AdminLoginRequest>,
+) -> Result<Json<AdminLoginResponse>, ApiError> {
+    let agent_id = req.agent_id.trim();
+    let password = req.password.trim();
+    let valid = (agent_id.eq_ignore_ascii_case("AMEX-OPS-01") && password == "Amex@2026")
+        || (agent_id.eq_ignore_ascii_case("admin") && password == "admin123")
+        || (agent_id.eq_ignore_ascii_case("OPS-LEAD-09") && password == "PaytmOps@2026");
+    if !valid {
+        return Err(ApiError::new(
+            axum::http::StatusCode::UNAUTHORIZED,
+            "INVALID_CREDENTIALS",
+            "Invalid Employee ID or Password. Try AMEX-OPS-01 / Amex@2026",
+        ));
+    }
+
+    let conn = db::connect(&state.config.db_path)
+        .map_err(|e| ApiError::internal(format!("Database connect error: {e}")))?;
+    ensure_dashboard_tables_and_seed(&conn, DEMO_USER)
+        .map_err(|e| ApiError::internal(format!("Seed error: {e}")))?;
+
+    let canonical_id = agent_id.to_uppercase();
+    let agent_name = if canonical_id == "OPS-LEAD-09" {
+        "Vikramaditya Rao (Fraud Lead)"
+    } else {
+        "Priya Nair (AVP Fraud Operations)"
+    };
+    log_audit(
+        &conn,
+        agent_name,
+        "ADMIN_LOGIN",
+        &canonical_id,
+        "Authenticated to Company Fraud Operations Console",
+    );
+
+    let token_num: u64 = rand::Rng::gen_range(&mut rand::thread_rng(), 100_000_000..999_999_999);
+    Ok(Json(AdminLoginResponse {
+        ok: true,
+        role: "ADMIN".to_string(),
+        agent_id: canonical_id,
+        agent_name: agent_name.to_string(),
+        department: "Risk & Fraud Operations · RBI Desk".to_string(),
+        session_token: format!("adm_{token_num}"),
+    }))
+}
+
+pub async fn customer_send_otp(
+    State(state): State<AppState>,
+    Json(req): Json<CustomerOtpRequest>,
+) -> Result<Json<CustomerOtpResponse>, ApiError> {
+    let digits: String = req.mobile.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() < 10 {
+        return Err(ApiError::validation("Enter a valid 10-digit mobile number"));
+    }
+    let acc_digits: String = req.account_number.chars().filter(|c| c.is_ascii_digit()).collect();
+    if acc_digits.len() < 4 {
+        return Err(ApiError::validation("Enter a valid bank account number (at least 4 digits)"));
+    }
+
+    let conn = db::connect(&state.config.db_path)
+        .map_err(|e| ApiError::internal(format!("Database connect error: {e}")))?;
+    ensure_dashboard_tables_and_seed(&conn, DEMO_USER)
+        .map_err(|e| ApiError::internal(format!("Seed error: {e}")))?;
+
+    let last4_mob = &digits[digits.len() - 4..];
+    let last4_acc = &acc_digits[acc_digits.len() - 4..];
+
+    Ok(Json(CustomerOtpResponse {
+        ok: true,
+        masked_mobile: format!("+91-XXXXXX{last4_mob}"),
+        masked_account: format!("XXXX-XXXX-{last4_acc}"),
+        demo_otp: "482910".to_string(),
+        expires_in_seconds: 180,
+    }))
+}
+
+pub async fn customer_verify_otp(
+    State(state): State<AppState>,
+    Json(req): Json<CustomerVerifyRequest>,
+) -> Result<Json<CustomerVerifyResponse>, ApiError> {
+    let digits: String = req.mobile.chars().filter(|c| c.is_ascii_digit()).collect();
+    let acc_digits: String = req.account_number.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() < 10 || acc_digits.len() < 4 {
+        return Err(ApiError::validation("Invalid mobile or account number"));
+    }
+    if req.otp.trim() != "482910" && req.otp.trim() != "123456" {
+        return Err(ApiError::new(
+            axum::http::StatusCode::UNAUTHORIZED,
+            "INVALID_OTP",
+            "Invalid OTP. Enter the 6-digit OTP sent to your mobile (482910)",
+        ));
+    }
+
+    let conn = db::connect(&state.config.db_path)
+        .map_err(|e| ApiError::internal(format!("Database connect error: {e}")))?;
+    ensure_dashboard_tables_and_seed(&conn, DEMO_USER)
+        .map_err(|e| ApiError::internal(format!("Seed error: {e}")))?;
+
+    let last4_mob = &digits[digits.len() - 4..];
+    let last4_acc = &acc_digits[acc_digits.len() - 4..];
+    log_audit(
+        &conn,
+        DEMO_USER,
+        "CUSTOMER_OTP_LOGIN",
+        &format!("XXXX-{last4_acc}"),
+        &format!("Verified 2FA OTP login on +91-XXXXXX{last4_mob}"),
+    );
+
+    let token_num: u64 = rand::Rng::gen_range(&mut rand::thread_rng(), 100_000_000..999_999_999);
+    Ok(Json(CustomerVerifyResponse {
+        ok: true,
+        role: "CUSTOMER".to_string(),
+        user_id: DEMO_USER.to_string(),
+        customer_name: "Arjun Mehta".to_string(),
+        masked_mobile: format!("+91-XXXXXX{last4_mob}"),
+        masked_account: format!("XXXX-XXXX-{last4_acc}"),
+        session_token: format!("cst_{token_num}"),
+    }))
 }

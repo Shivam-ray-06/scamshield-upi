@@ -59,6 +59,7 @@ export function CustomerDashboard({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTxn, setSelectedTxn] = useState<DashboardTxn | null>(null);
   const [revealedAccounts, setRevealedAccounts] = useState<Record<string, string>>({});
+  const [balancePopupAccId, setBalancePopupAccId] = useState<string | null>(null);
 
   // Link Account Form
   const [showLinkForm, setShowLinkForm] = useState(false);
@@ -132,6 +133,7 @@ export function CustomerDashboard({
           ...prev,
           [accountId]: new Date().toLocaleTimeString(),
         }));
+        setBalancePopupAccId(accountId);
         flash('NPCI Balance Inquiry verified (MPIN session).');
         return;
       }
@@ -328,10 +330,64 @@ export function CustomerDashboard({
       </div>
 
       {notice && (
-        <div className="md-inline-ok" role="status">
-          {notice}
+        <div className="cx-toast" role="status">
+          <div className="cx-toast__badge">Verified</div>
+          <div className="cx-toast__body">
+            <strong>Action Confirmed</strong>
+            <span>{notice}</span>
+          </div>
+          <button type="button" className="md-link-btn" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
         </div>
       )}
+
+      {/* Cinematic NPCI Balance Inquiry Modal Pop-up */}
+      {balancePopupAccId && data && (() => {
+        const acc = data.accounts.find((a) => a.account_id === balancePopupAccId);
+        if (!acc) return null;
+        return (
+          <div className="cx-modal-backdrop" role="dialog" aria-modal="true">
+            <div className="cx-modal">
+              <div className="md-card__head">
+                <div className="md-card__title-row">
+                  <Banknote size={18} />
+                  <h2>NPCI Verified Balance Inquiry</h2>
+                </div>
+                <span className="md-pill md-pill--good">MPIN Authenticated</span>
+              </div>
+              <div className="md-inspector__grid" style={{ marginBottom: 14 }}>
+                <div>
+                  <span className="md-row-sub">Bank &amp; Account</span>
+                  <strong>{acc.bank_name} ({acc.masked_account})</strong>
+                </div>
+                <div>
+                  <span className="md-row-sub">Available Balance</span>
+                  <strong style={{ fontSize: '1.15rem', color: '#15803d' }}>
+                    {formatInr(acc.balance)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="md-row-sub">UPI Handle &amp; IFSC</span>
+                  <strong><code>{acc.upi_id}</code> · {acc.ifsc}</strong>
+                </div>
+                <div>
+                  <span className="md-row-sub">Daily Remaining Limit</span>
+                  <strong>{formatInr(Math.max(0, acc.daily_limit - acc.daily_used))}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn--primary"
+                style={{ width: '100%', justifyContent: 'center' }}
+                onClick={() => setBalancePopupAccId(null)}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {error && (
         <div className="md-banner md-banner--error" role="alert">

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Download,
   FileWarning,
+  LogOut,
   PhoneOff,
   QrCode,
   RotateCcw,
@@ -18,9 +19,11 @@ import {
 import { ComplaintTracker } from './components/ComplaintTracker';
 import { CustomerDashboard } from './components/CustomerDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
+import { LoginPortal } from './components/LoginPortal';
 import { MetricsDashboard } from './components/MetricsDashboard';
 import { ScamShieldModal } from './components/ScamShieldModal';
 import './dashboards.css';
+import type { AuthSession } from './lib/dashboards';
 import {
   checkPayment,
   DEMO_SCENARIOS,
@@ -47,7 +50,7 @@ import type {
   VoiceLang,
 } from './types/scamshield';
 
-type ActiveTab = 'pay' | 'customer' | 'admin' | 'complaints' | 'metrics';
+type ActiveTab = 'login' | 'pay' | 'customer' | 'admin' | 'complaints' | 'metrics';
 
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -66,7 +69,38 @@ function getDemoIcon(id: string) {
 }
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('pay');
+  const [session, setSession] = useState<AuthSession | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('scamshield_auth_session');
+      return raw ? (JSON.parse(raw) as AuthSession) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    try {
+      const raw = sessionStorage.getItem('scamshield_auth_session');
+      if (raw) {
+        const parsed = JSON.parse(raw) as AuthSession;
+        return parsed.role === 'ADMIN' ? 'admin' : 'customer';
+      }
+    } catch {
+      // ignore
+    }
+    return 'login';
+  });
+
+  function handleAuthenticated(nextSession: AuthSession) {
+    sessionStorage.setItem('scamshield_auth_session', JSON.stringify(nextSession));
+    setSession(nextSession);
+    setActiveTab(nextSession.role === 'ADMIN' ? 'admin' : 'customer');
+  }
+
+  function handleSignOut() {
+    sessionStorage.removeItem('scamshield_auth_session');
+    setSession(null);
+    setActiveTab('login');
+  }
   const [lang, setLang] = useState<VoiceLang>('en');
   const [isMuted, setIsMuted] = useState(false);
   const [audioStatus, setAudioStatus] = useState<'idle' | 'playing' | 'blocked'>('idle');
@@ -518,6 +552,36 @@ export function App() {
           </a>
 
           <nav className="nav-groove" aria-label="Primary workspace">
+            {!session && (
+              <button
+                type="button"
+                className="nav-groove__btn"
+                aria-selected={activeTab === 'login'}
+                onClick={() => setActiveTab('login')}
+              >
+                Portal Login
+              </button>
+            )}
+            {session?.role === 'CUSTOMER' && (
+              <button
+                type="button"
+                className="nav-groove__btn"
+                aria-selected={activeTab === 'customer'}
+                onClick={() => setActiveTab('customer')}
+              >
+                Customer Dashboard
+              </button>
+            )}
+            {session?.role === 'ADMIN' && (
+              <button
+                type="button"
+                className="nav-groove__btn"
+                aria-selected={activeTab === 'admin'}
+                onClick={() => setActiveTab('admin')}
+              >
+                Admin Fraud Ops
+              </button>
+            )}
             <button
               type="button"
               className="nav-groove__btn"
@@ -526,49 +590,44 @@ export function App() {
             >
               {t.navPay}
             </button>
-            <button
-              type="button"
-              className="nav-groove__btn"
-              aria-selected={activeTab === 'customer'}
-              onClick={() => setActiveTab('customer')}
-            >
-              Customer
-            </button>
-            <button
-              type="button"
-              className="nav-groove__btn"
-              aria-selected={activeTab === 'admin'}
-              onClick={() => setActiveTab('admin')}
-            >
-              Admin Ops
-            </button>
-            <button
-              type="button"
-              className="nav-groove__btn"
-              aria-selected={activeTab === 'complaints'}
-              onClick={() => {
-                setActiveTab('complaints');
-                void listComplaints().then((items) => {
-                  if (items.length > 0) setComplaints(items);
-                });
-              }}
-            >
-              {t.navComplaints}
-            </button>
-            <button
-              type="button"
-              className="nav-groove__btn"
-              aria-selected={activeTab === 'metrics'}
-              onClick={() => {
-                setActiveTab('metrics');
-                void handleRefreshMetrics();
-              }}
-            >
-              {t.navMetrics}
-            </button>
+            {session?.role !== 'ADMIN' && (
+              <button
+                type="button"
+                className="nav-groove__btn"
+                aria-selected={activeTab === 'complaints'}
+                onClick={() => {
+                  setActiveTab('complaints');
+                  void listComplaints().then((items) => {
+                    if (items.length > 0) setComplaints(items);
+                  });
+                }}
+              >
+                {t.navComplaints}
+              </button>
+            )}
+            {session?.role !== 'CUSTOMER' && (
+              <button
+                type="button"
+                className="nav-groove__btn"
+                aria-selected={activeTab === 'metrics'}
+                onClick={() => {
+                  setActiveTab('metrics');
+                  void handleRefreshMetrics();
+                }}
+              >
+                {t.navMetrics}
+              </button>
+            )}
           </nav>
 
           <div className="mode-toggle">
+            {session && (
+              <span className="session-pill">
+                {session.role === 'ADMIN'
+                  ? `Admin: ${session.agent_id}`
+                  : `${session.customer_name} · ${session.masked_account}`}
+              </span>
+            )}
             <div className="lang-pills" role="group" aria-label="Warning language">
               {(['en', 'hi', 'mr'] as VoiceLang[]).map((code) => (
                 <button
@@ -594,6 +653,17 @@ export function App() {
                 Install
               </button>
             )}
+            {session && (
+              <button
+                type="button"
+                className="mode-toggle__btn"
+                onClick={handleSignOut}
+                title="Sign out and switch portal"
+              >
+                <LogOut size={13} />
+                Sign Out
+              </button>
+            )}
             <button
               type="button"
               className="mode-toggle__btn"
@@ -606,6 +676,13 @@ export function App() {
           </div>
         </div>
       </header>
+
+      {activeTab === 'login' && (
+        <LoginPortal
+          onAuthenticated={handleAuthenticated}
+          onOpenSimulator={() => setActiveTab('pay')}
+        />
+      )}
 
       {activeTab === 'pay' && (
         <>
@@ -1015,21 +1092,37 @@ export function App() {
         )}
 
         {activeTab === 'customer' && (
-          <CustomerDashboard
-            dpdpAllowed={consentDecision === 'allowed'}
-            onToggleDpdp={(allowed) => handleConsent(allowed ? 'allowed' : 'declined')}
-            onOpenComplaintForTxn={(txnId) =>
-              handleReportFraud({
-                transaction_id: txnId,
-                payee_upi: '',
-                amount: 0,
-                category: 'OTHER',
-              })
-            }
-          />
+          session?.role === 'CUSTOMER' ? (
+            <CustomerDashboard
+              dpdpAllowed={consentDecision === 'allowed'}
+              onToggleDpdp={(allowed) => handleConsent(allowed ? 'allowed' : 'declined')}
+              onOpenComplaintForTxn={(txnId) =>
+                handleReportFraud({
+                  transaction_id: txnId,
+                  payee_upi: '',
+                  amount: 0,
+                  category: 'OTHER',
+                })
+              }
+            />
+          ) : (
+            <LoginPortal
+              onAuthenticated={handleAuthenticated}
+              onOpenSimulator={() => setActiveTab('pay')}
+            />
+          )
         )}
 
-        {activeTab === 'admin' && <AdminDashboard />}
+        {activeTab === 'admin' && (
+          session?.role === 'ADMIN' ? (
+            <AdminDashboard />
+          ) : (
+            <LoginPortal
+              onAuthenticated={handleAuthenticated}
+              onOpenSimulator={() => setActiveTab('pay')}
+            />
+          )
+        )}
 
         {activeTab === 'complaints' && (
           <ComplaintTracker
@@ -1060,6 +1153,39 @@ export function App() {
 
       {/* Mobile Bottom App Navigation Bar */}
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {!session && (
+          <button
+            type="button"
+            className="mobile-bottom-nav__btn"
+            aria-selected={activeTab === 'login'}
+            onClick={() => setActiveTab('login')}
+          >
+            <Shield size={20} />
+            <span>Login</span>
+          </button>
+        )}
+        {session?.role === 'CUSTOMER' && (
+          <button
+            type="button"
+            className="mobile-bottom-nav__btn"
+            aria-selected={activeTab === 'customer'}
+            onClick={() => setActiveTab('customer')}
+          >
+            <Shield size={20} />
+            <span>Customer</span>
+          </button>
+        )}
+        {session?.role === 'ADMIN' && (
+          <button
+            type="button"
+            className="mobile-bottom-nav__btn"
+            aria-selected={activeTab === 'admin'}
+            onClick={() => setActiveTab('admin')}
+          >
+            <Activity size={20} />
+            <span>Admin</span>
+          </button>
+        )}
         <button
           type="button"
           className="mobile-bottom-nav__btn"
@@ -1069,45 +1195,31 @@ export function App() {
           <ShieldCheck size={20} />
           <span>{t.navPay}</span>
         </button>
-        <button
-          type="button"
-          className="mobile-bottom-nav__btn"
-          aria-selected={activeTab === 'customer'}
-          onClick={() => setActiveTab('customer')}
-        >
-          <Shield size={20} />
-          <span>Customer</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-bottom-nav__btn"
-          aria-selected={activeTab === 'admin'}
-          onClick={() => setActiveTab('admin')}
-        >
-          <Activity size={20} />
-          <span>Admin</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-bottom-nav__btn"
-          aria-selected={activeTab === 'complaints'}
-          onClick={() => setActiveTab('complaints')}
-        >
-          <FileWarning size={20} />
-          <span>{t.navComplaints}</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-bottom-nav__btn"
-          aria-selected={activeTab === 'metrics'}
-          onClick={() => {
-            setActiveTab('metrics');
-            void handleRefreshMetrics();
-          }}
-        >
-          <BarChart3 size={20} />
-          <span>{t.navMetrics}</span>
-        </button>
+        {session?.role !== 'ADMIN' && (
+          <button
+            type="button"
+            className="mobile-bottom-nav__btn"
+            aria-selected={activeTab === 'complaints'}
+            onClick={() => setActiveTab('complaints')}
+          >
+            <FileWarning size={20} />
+            <span>{t.navComplaints}</span>
+          </button>
+        )}
+        {session?.role !== 'CUSTOMER' && (
+          <button
+            type="button"
+            className="mobile-bottom-nav__btn"
+            aria-selected={activeTab === 'metrics'}
+            onClick={() => {
+              setActiveTab('metrics');
+              void handleRefreshMetrics();
+            }}
+          >
+            <BarChart3 size={20} />
+            <span>{t.navMetrics}</span>
+          </button>
+        )}
       </nav>
 
       <footer className="footer-mast">

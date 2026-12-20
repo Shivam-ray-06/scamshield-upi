@@ -761,3 +761,406 @@
   color: var(--color-muted);
   margin: 0;
 }
+
+/* ── Cinematic Executive Fintech Pop-Ups & Animations (Non-AI Look) ──────────── */
+@keyframes cxRiseIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cxModalPop {
+  0% { opacity: 0; transform: translateY(18px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cxToastSlide {
+  0% { opacity: 0; transform: translateX(28px) translateY(8px); }
+  100% { opacity: 1; transform: translateX(0) translateY(0); }
+}
+
+@keyframes cxProgressSweep {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
+
+@keyframes cxRingPulse {
+  0% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.28); }
+  70% { box-shadow: 0 0 0 14px rgba(21, 128, 61, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0); }
+}
+
+.md-card, .md-kpi {
+  animation: cxRiseIn 0.38s var(--ease-out) both;
+}
+
+.md-kpi-grid .md-kpi:nth-child(2) { animation-delay: 0.05s; }
+.md-kpi-grid .md-kpi:nth-child(3) { animation-delay: 0.1s; }
+.md-kpi-grid .md-kpi:nth-child(4) { animation-delay: 0.15s; }
+
+/* Login Portal */
+.lp-stage {
+  min-height: calc(100vh - 140px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 20px 64px;
+  background: radial-gradient(circle at 12% 18%, rgba(0, 186, 242, 0.08), transparent 46%),
+              radial-gradient(circle at 88% 82%, rgba(0, 41, 112, 0.08), transparent 48%);
+}
+
+.lp-shell {
+  width: 100%;
+  max-width: 1060px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 32px;
+  align-items: center;
+  animation: cxRiseIn 0.42s var(--ease-out) both;
+}
+
+@media (max-width: 880px) {
+  .lp-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lp-eyebrow {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-paytm-navy);
+  background: var(--color-paytm-cyan-soft);
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+
+.lp-title {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--color-paytm-navy);
+  margin: 0 0 12px;
+}
+
+.lp-subtitle {
+  color: var(--color-ink-2);
+  font-size: 0.96rem;
+  line-height: 1.55;
+  margin: 0 0 22px;
+}
+
+.lp-role-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 520px) {
+  .lp-role-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lp-role-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--color-rule-2);
+  background: var(--color-cotton);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-out), border-color 0.18s, box-shadow 0.18s;
+}
+
+.lp-role-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+
+.lp-role-card.is-active {
+  border-color: var(--color-paytm-navy);
+  background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%);
+  box-shadow: 0 8px 20px rgba(0, 41, 112, 0.1);
+}
+
+.lp-role-card__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--color-paytm-cyan-soft);
+  color: var(--color-paytm-navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lp-role-card.is-active .lp-role-card__icon {
+  background: var(--color-paytm-navy);
+  color: #fff;
+}
+
+.lp-role-card strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--color-paytm-navy);
+}
+
+.lp-role-card span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--color-muted);
+}
+
+.lp-trust-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  margin-bottom: 14px;
+}
+
+.lp-trust-strip > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lp-sim-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-paytm-navy);
+  cursor: pointer;
+}
+
+.lp-sim-link:hover {
+  text-decoration: underline;
+}
+
+.lp-card {
+  background: var(--color-cotton);
+  border: 1px solid var(--color-rule);
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: 0 18px 40px rgba(0, 41, 112, 0.08), 0 2px 6px rgba(0, 41, 112, 0.04);
+}
+
+.lp-card__head {
+  margin-bottom: 8px;
+}
+
+.lp-card__head h2 {
+  margin: 8px 0 0;
+  font-size: 1.3rem;
+  color: var(--color-paytm-navy);
+}
+
+.lp-form-anim {
+  animation: cxRiseIn 0.28s var(--ease-out) both;
+}
+
+.lp-otp-reveal {
+  animation: cxRiseIn 0.26s var(--ease-out) both;
+}
+
+.lp-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--color-muted);
+}
+
+.lp-input-wrap:focus-within {
+  border-color: var(--color-paytm-navy);
+  box-shadow: 0 0 0 3px rgba(0, 186, 242, 0.16);
+}
+
+.lp-input-wrap input {
+  border: none !important;
+  outline: none;
+  padding: 10px 0 !important;
+  width: 100%;
+  background: transparent;
+}
+
+.lp-eye-btn {
+  background: transparent;
+  border: none;
+  color: var(--color-muted);
+  cursor: pointer;
+  padding: 4px;
+  display: inline-flex;
+}
+
+.lp-demo-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--color-paper);
+  border: 1px solid var(--color-rule);
+  font-size: 0.79rem;
+  color: var(--color-ink-2);
+}
+
+.lp-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lp-submit {
+  flex: 1;
+  justify-content: center;
+  padding: 11px 16px;
+}
+
+/* Cinematic Toast & Modal Pop-ups */
+.cx-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 440px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 40px rgba(0, 16, 48, 0.28);
+  animation: cxToastSlide 0.32s var(--ease-out) both;
+}
+
+.cx-toast__badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--color-paytm-cyan);
+  color: #001d52;
+  flex-shrink: 0;
+}
+
+.cx-toast__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+}
+
+.cx-toast__body span {
+  color: #cbd5e1;
+}
+
+.cx-toast .md-link-btn {
+  background: #fff;
+  color: var(--color-paytm-navy);
+  border-color: transparent;
+}
+
+.cx-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.cx-modal {
+  width: 100%;
+  max-width: 460px;
+  background: #fff;
+  border: 1px solid var(--color-rule);
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: 0 28px 64px rgba(0, 20, 60, 0.24);
+  animation: cxModalPop 0.34s var(--ease-out) both;
+}
+
+.cx-modal--success {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.cx-modal--success h2 {
+  margin: 4px 0 0;
+  color: var(--color-paytm-navy);
+  font-size: 1.35rem;
+}
+
+.cx-modal--success p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.88rem;
+}
+
+.cx-modal__ring {
+  width: 62px;
+  height: 62px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: cxRingPulse 1.4s ease-out infinite;
+}
+
+.cx-progress-line {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-paper-2);
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.cx-progress-line__fill {
+  height: 100%;
+  background: var(--color-paytm-navy);
+  animation: cxProgressSweep 0.9s var(--ease-out) forwards;
+}
+
+.session-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--color-paytm-cyan-soft);
+  color: var(--color-paytm-navy);
+  font-size: 0.78rem;
+  font-weight: 650;
+}

@@ -40,6 +40,11 @@ export function AdminDashboard() {
   const [filter, setFilter] = useState<DecisionFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTxn, setSelectedTxn] = useState<DashboardTxn | null>(null);
+  const [pendingOverride, setPendingOverride] = useState<{
+    txnId: string;
+    action: 'HOLD_SETTLEMENT' | 'CONFIRM_FRAUD_BLOCK_VPA' | 'APPROVE_GENUINE';
+    reason: string;
+  } | null>(null);
 
   // Policy form
   const [warnThresh, setWarnThresh] = useState(40);
@@ -99,10 +104,16 @@ export function AdminDashboard() {
 
   async function handleOverride(
     txnId: string,
-    action: 'HOLD_SETTLEMENT' | 'CONFIRM_FRAUD_BLOCK_VPA' | 'APPROVE_GENUINE'
+    action: 'HOLD_SETTLEMENT' | 'CONFIRM_FRAUD_BLOCK_VPA' | 'APPROVE_GENUINE',
+    customReason?: string
   ) {
     try {
-      await overrideLiveTransaction(txnId, action, `Agent action via Fraud Ops Console`);
+      await overrideLiveTransaction(
+        txnId,
+        action,
+        customReason?.trim() || 'Agent action via Fraud Ops Console'
+      );
+      setPendingOverride(null);
       await load();
       flash(`Transaction ${txnId.slice(0, 10)} updated (${action}).`);
     } catch (err) {
@@ -233,8 +244,65 @@ export function AdminDashboard() {
       </div>
 
       {notice && (
-        <div className="md-inline-ok" role="status">
-          {notice}
+        <div className="cx-toast" role="status">
+          <div className="cx-toast__badge">Fraud Ops</div>
+          <div className="cx-toast__body">
+            <strong>Audit Action Recorded</strong>
+            <span>{notice}</span>
+          </div>
+          <button type="button" className="md-link-btn" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {pendingOverride && (
+        <div className="cx-modal-backdrop" role="dialog" aria-modal="true">
+          <div className="cx-modal">
+            <div className="md-card__head">
+              <div className="md-card__title-row">
+                <ShieldAlert size={18} />
+                <h2>Confirm Regulatory Override</h2>
+              </div>
+              <span className="md-pill md-pill--warn">RBI Audited</span>
+            </div>
+            <p className="md-row-sub" style={{ marginBottom: 12 }}>
+              Action: <strong>{pendingOverride.action.replaceAll('_', ' ')}</strong> on{' '}
+              <code>{pendingOverride.txnId}</code>
+            </p>
+            <label className="md-field" style={{ marginBottom: 14 }}>
+              <span>Mandatory Audit Reason</span>
+              <input
+                type="text"
+                value={pendingOverride.reason}
+                onChange={(e) =>
+                  setPendingOverride({ ...pendingOverride, reason: e.target.value })
+                }
+              />
+            </label>
+            <div className="md-chip-row">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() =>
+                  void handleOverride(
+                    pendingOverride.txnId,
+                    pendingOverride.action,
+                    pendingOverride.reason
+                  )
+                }
+              >
+                Confirm &amp; Log Action
+              </button>
+              <button
+                type="button"
+                className="btn btn--card"
+                onClick={() => setPendingOverride(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -491,21 +559,39 @@ export function AdminDashboard() {
                           <button
                             type="button"
                             className="md-link-btn"
-                            onClick={() => void handleOverride(selectedTxn.txn_id, 'HOLD_SETTLEMENT')}
+                            onClick={() =>
+                              setPendingOverride({
+                                txnId: selectedTxn.txn_id,
+                                action: 'HOLD_SETTLEMENT',
+                                reason: 'Suspicious anomaly pattern — holding pre-settlement',
+                              })
+                            }
                           >
                             Hold Settlement
                           </button>
                           <button
                             type="button"
                             className="md-link-btn"
-                            onClick={() => void handleOverride(selectedTxn.txn_id, 'CONFIRM_FRAUD_BLOCK_VPA')}
+                            onClick={() =>
+                              setPendingOverride({
+                                txnId: selectedTxn.txn_id,
+                                action: 'CONFIRM_FRAUD_BLOCK_VPA',
+                                reason: 'Confirmed APP scam — VPA added to Mule Watchlist',
+                              })
+                            }
                           >
                             Confirm Fraud &amp; Block VPA
                           </button>
                           <button
                             type="button"
                             className="md-link-btn"
-                            onClick={() => void handleOverride(selectedTxn.txn_id, 'APPROVE_GENUINE')}
+                            onClick={() =>
+                              setPendingOverride({
+                                txnId: selectedTxn.txn_id,
+                                action: 'APPROVE_GENUINE',
+                                reason: 'Verified genuine customer transfer after review',
+                              })
+                            }
                           >
                             Approve Genuine
                           </button>

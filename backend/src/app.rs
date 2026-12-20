@@ -115,6 +115,9 @@ pub fn build_router(state: AppState) -> Router {
 
     let api_router = Router::new()
         .route("/health", get(routes::health::health))
+        .route("/auth/admin-login", post(routes::dashboards::admin_login))
+        .route("/auth/customer-otp", post(routes::dashboards::customer_send_otp))
+        .route("/auth/customer-verify", post(routes::dashboards::customer_verify_otp))
         .route("/demo/scenarios", get(routes::demo::scenarios))
         .route("/check-payment", post(routes::payments::check_payment))
         .route("/voice/intervene", post(routes::voice::intervene))
